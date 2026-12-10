@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Toolbox</title>
+<style>
+body{font:16px system-ui;background:#111;color:#eee;padding:16px;max-width:640px;margin:auto}
+input,textarea,button{width:100%;box-sizing:border-box;margin:4px 0;padding:10px;border-radius:8px;border:1px solid #333;background:#1c1c1c;color:#eee;font:inherit}
+button{background:#3b82f6;border:0}
+.card{background:#1c1c1c;border-radius:10px;padding:12px;margin:10px 0}
+pre{white-space:pre-wrap;margin:6px 0}
+.row{display:flex;gap:6px}.row button{flex:1}
+</style></head><body>
+<h2>My Toolbox</h2>
+<input id=q placeholder="Search...">
+<input id=t placeholder="Title">
+<textarea id=b rows=4 placeholder="Prompt or snippet"></textarea>
+<button onclick=add()>Save</button>
+<div id=list></div>
+<script>
+let d=JSON.parse(localStorage.tb||'[]');
+const $=i=>document.getElementById(i);
+function save(){localStorage.tb=JSON.stringify(d);draw()}
+function add(){if(!$('t').value)return;d.unshift({t:$('t').value,b:$('b').value});$('t').value=$('b').value='';save()}
+function draw(){const s=$('q').value.toLowerCase();$('list').innerHTML='';
+d.forEach((x,i)=>{if(!(x.t+x.b).toLowerCase().includes(s))return;
+const c=document.createElement('div');c.className='card';
+c.innerHTML='<b></b><pre></pre><div class=row><button>Copy</button><button>Delete</button></div>';
+c.querySelector('b').textContent=x.t;c.querySelector('pre').textContent=x.b;
+const [cp,del]=c.querySelectorAll('button');
+cp.onclick=()=>navigator.clipboard.writeText(x.b);
+del.onclick=()=>{d.splice(i,1);save()};
+$('list').append(c)})}
+$('q').oninput=draw;draw();
+</script></body></html>
