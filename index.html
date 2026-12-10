@@ -14,6 +14,7 @@ pre{white-space:pre-wrap;word-break:break-word;margin:6px 0;font:inherit}
 .tag{display:inline-block;background:#2a2a2a;border-radius:999px;padding:6px 12px;margin:2px 4px 2px 0;font-size:14px}
 .tag.on{background:#3b82f6}
 h2{margin-top:0}
+#out{display:none;min-height:120px;margin-top:10px}
 </style></head><body>
 <h2>My Toolbox</h2>
 <input id=q placeholder="Search...">
@@ -29,6 +30,7 @@ h2{margin-top:0}
 <button class=alt id=cb>Copy backup</button>
 <button class=alt id=im>Import</button>
 </div>
+<textarea id=out readonly placeholder="If copying fails, the prompt appears here. Long-press, Select All, Copy."></textarea>
 <input type=file id=f accept=".json,application/json" style=display:none>
 <script>
 const $=i=>document.getElementById(i);
@@ -36,18 +38,28 @@ let d=JSON.parse(localStorage.tb||'[]'),tag='',edit=null;
 d.forEach((x,i)=>{x.id=x.id||Date.now()+i;x.tags=x.tags||[];x.pin=!!x.pin});
 
 function save(){localStorage.tb=JSON.stringify(d);draw()}
-function flash(btn,txt){const o=btn.textContent;btn.textContent=txt;setTimeout(()=>btn.textContent=o,1200)}
+function flash(btn,txt){const o=btn.textContent;btn.textContent=txt;setTimeout(()=>btn.textContent=o,1500)}
 function clean(s){return s.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)}
 function reset(){edit=null;$('t').value='';$('b').value='';$('g').value='';$('sv').textContent='Save';$('cn').style.display='none'}
 
-function fallback(text,done){
-  const a=document.createElement('textarea');a.value=text;document.body.append(a);
-  a.select();document.execCommand('copy');a.remove();done()
-}
+// Synchronous copy inside the tap, which iOS Safari requires.
+// If it fails, the text is shown in the box below, selected, for manual copy.
 function copy(text,btn,label){
-  const done=()=>flash(btn,label||'Copied!');
-  if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
-  else fallback(text,done)
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.setAttribute('readonly','');
+  ta.style.position='fixed';ta.style.top='0';ta.style.left='0';ta.style.opacity='0';
+  document.body.append(ta);
+  ta.contentEditable=true;ta.readOnly=false;
+  const r=document.createRange();r.selectNodeContents(ta);
+  const s=getSelection();s.removeAllRanges();s.addRange(r);
+  ta.setSelectionRange(0,text.length);
+  let ok=false;
+  try{ok=document.execCommand('copy')}catch(e){}
+  ta.remove();
+  if(ok){flash(btn,label||'Copied!');return true}
+  const o=$('out');o.value=text;o.style.display='block';o.focus();o.setSelectionRange(0,text.length);
+  flash(btn,'Copy failed: see box');
+  return false
 }
 
 $('sv').onclick=()=>{
@@ -84,8 +96,9 @@ function draw(){
     pn.textContent=x.pin?'Unpin':'Pin';
     cp.onclick=()=>copy(x.b,cp);
     cl.onclick=()=>{
+      const ok=copy(x.b,cl,'Copied! Pasting…');
+      // Open the tab after copying, still inside the same tap
       window.open('https://claude.ai/new','_blank');
-      copy(x.b,cl,'Pasted? Copied!')
     };
     pn.onclick=()=>{x.pin=!x.pin;save()};
     c.querySelector('.ed').onclick=()=>{
