@@ -96,9 +96,8 @@ function draw(){
     pn.textContent=x.pin?'Unpin':'Pin';
     cp.onclick=()=>copy(x.b,cp);
     cl.onclick=()=>{
-      const ok=copy(x.b,cl,'Copied! Pasting…');
-      // Open the tab after copying, still inside the same tap
-      window.open('https://claude.ai/new','_blank');
+      window.open('https://claude.ai/new?q='+encodeURIComponent(x.b),'_blank');
+      copy(x.b,cl,'Copied!');
     };
     pn.onclick=()=>{x.pin=!x.pin;save()};
     c.querySelector('.ed').onclick=()=>{
