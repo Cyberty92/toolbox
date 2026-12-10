@@ -1,33 +1,128 @@
-<!doctype html><html><head><meta charset=utf-8>
+<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>Toolbox</title>
 <style>
+*{box-sizing:border-box}
 body{font:16px system-ui;background:#111;color:#eee;padding:16px;max-width:640px;margin:auto}
-input,textarea,button{width:100%;box-sizing:border-box;margin:4px 0;padding:10px;border-radius:8px;border:1px solid #333;background:#1c1c1c;color:#eee;font:inherit}
-button{background:#3b82f6;border:0}
-.card{background:#1c1c1c;border-radius:10px;padding:12px;margin:10px 0}
-pre{white-space:pre-wrap;margin:6px 0}
+input,textarea,button{width:100%;margin:4px 0;padding:12px;border-radius:10px;border:1px solid #333;background:#1c1c1c;color:#eee;font:inherit}
+button{background:#3b82f6;border:0;min-height:44px;font-weight:600}
+button.alt{background:#2a2a2a}
+.card{background:#1c1c1c;border-radius:12px;padding:12px;margin:10px 0}
+.card.pin{border:1px solid #3b82f6}
+pre{white-space:pre-wrap;word-break:break-word;margin:6px 0;font:inherit}
 .row{display:flex;gap:6px}.row button{flex:1}
+.tag{display:inline-block;background:#2a2a2a;border-radius:999px;padding:6px 12px;margin:2px 4px 2px 0;font-size:14px}
+.tag.on{background:#3b82f6}
+h2{margin-top:0}
 </style></head><body>
 <h2>My Toolbox</h2>
 <input id=q placeholder="Search...">
+<div id=tags></div>
 <input id=t placeholder="Title">
 <textarea id=b rows=4 placeholder="Prompt or snippet"></textarea>
-<button onclick=add()>Save</button>
+<input id=g placeholder="Tags (comma separated)">
+<button id=sv>Save</button>
+<button id=cn class=alt style=display:none>Cancel edit</button>
 <div id=list></div>
+<div class=row>
+<button class=alt id=ex>Export</button>
+<button class=alt id=cb>Copy backup</button>
+<button class=alt id=im>Import</button>
+</div>
+<input type=file id=f accept=".json,application/json" style=display:none>
 <script>
-let d=JSON.parse(localStorage.tb||'[]');
 const $=i=>document.getElementById(i);
+let d=JSON.parse(localStorage.tb||'[]'),tag='',edit=null;
+d.forEach((x,i)=>{x.id=x.id||Date.now()+i;x.tags=x.tags||[];x.pin=!!x.pin});
+
 function save(){localStorage.tb=JSON.stringify(d);draw()}
-function add(){if(!$('t').value)return;d.unshift({t:$('t').value,b:$('b').value});$('t').value=$('b').value='';save()}
-function draw(){const s=$('q').value.toLowerCase();$('list').innerHTML='';
-d.forEach((x,i)=>{if(!(x.t+x.b).toLowerCase().includes(s))return;
-const c=document.createElement('div');c.className='card';
-c.innerHTML='<b></b><pre></pre><div class=row><button>Copy</button><button>Delete</button></div>';
-c.querySelector('b').textContent=x.t;c.querySelector('pre').textContent=x.b;
-const [cp,del]=c.querySelectorAll('button');
-cp.onclick=()=>navigator.clipboard.writeText(x.b);
-del.onclick=()=>{d.splice(i,1);save()};
-$('list').append(c)})}
-$('q').oninput=draw;draw();
+function flash(btn,txt){const o=btn.textContent;btn.textContent=txt;setTimeout(()=>btn.textContent=o,1200)}
+function clean(s){return s.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)}
+function reset(){edit=null;$('t').value='';$('b').value='';$('g').value='';$('sv').textContent='Save';$('cn').style.display='none'}
+
+function fallback(text,done){
+  const a=document.createElement('textarea');a.value=text;document.body.append(a);
+  a.select();document.execCommand('copy');a.remove();done()
+}
+function copy(text,btn){
+  const done=()=>flash(btn,'Copied!');
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
+  else fallback(text,done)
+}
+
+$('sv').onclick=()=>{
+  const t=$('t').value.trim();if(!t)return;
+  const tg=[...new Set(clean($('g').value))];
+  if(edit){const x=d.find(y=>y.id===edit);if(x){x.t=t;x.b=$('b').value;x.tags=tg}}
+  else d.unshift({id:Date.now(),t:t,b:$('b').value,tags:tg,pin:false});
+  reset();save()
+};
+$('cn').onclick=reset;
+
+function draw(){
+  const s=$('q').value.toLowerCase();
+  $('tags').innerHTML='';
+  [...new Set(d.flatMap(x=>x.tags))].sort().forEach(n=>{
+    const e=document.createElement('span');
+    e.className='tag'+(n===tag?' on':'');e.textContent='#'+n;
+    e.onclick=()=>{tag=tag===n?'':n;draw()};
+    $('tags').append(e)
+  });
+  $('list').innerHTML='';
+  d.filter(x=>(!tag||x.tags.includes(tag))&&(x.t+' '+x.b+' '+x.tags.join(' ')).toLowerCase().includes(s))
+   .sort((a,b)=>b.pin-a.pin)
+   .forEach(x=>{
+    const c=document.createElement('div');c.className='card'+(x.pin?' pin':'');
+    c.innerHTML='<b></b><pre></pre><div class=tl></div><div class=row><button class=cp>Copy</button><button class="alt pn"></button><button class="alt ed">Edit</button><button class="alt dl">Delete</button></div>';
+    c.querySelector('b').textContent=(x.pin?'📌 ':'')+x.t;
+    c.querySelector('pre').textContent=x.b;
+    x.tags.forEach(n=>{
+      const e=document.createElement('span');e.className='tag';e.textContent='#'+n;
+      e.onclick=()=>{tag=n;draw()};c.querySelector('.tl').append(e)
+    });
+    const cp=c.querySelector('.cp'),pn=c.querySelector('.pn');
+    pn.textContent=x.pin?'Unpin':'Pin';
+    cp.onclick=()=>copy(x.b,cp);
+    pn.onclick=()=>{x.pin=!x.pin;save()};
+    c.querySelector('.ed').onclick=()=>{
+      edit=x.id;$('t').value=x.t;$('b').value=x.b;$('g').value=x.tags.join(', ');
+      $('sv').textContent='Update';$('cn').style.display='block';window.scrollTo(0,0)
+    };
+    c.querySelector('.dl').onclick=()=>{
+      if(confirm('Delete "'+x.t+'"?')){d=d.filter(y=>y.id!==x.id);save()}
+    };
+    $('list').append(c)
+  })
+}
+
+function dump(){return JSON.stringify(d,null,1)}
+$('ex').onclick=()=>{
+  const u=URL.createObjectURL(new Blob([dump()],{type:'application/json'}));
+  const a=document.createElement('a');a.href=u;a.download='toolbox-backup.json';
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),2000)
+};
+$('cb').onclick=()=>copy(dump(),$('cb'));
+$('im').onclick=()=>$('f').click();
+$('f').onchange=e=>{
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const n=JSON.parse(r.result);if(!Array.isArray(n))throw 0;
+      let add=0;
+      n.forEach((x,i)=>{
+        if(!x||!x.t)return;
+        if(d.some(y=>y.t===x.t&&y.b===x.b))return;
+        d.push({id:Date.now()+i+Math.random(),t:x.t,b:x.b||'',tags:Array.isArray(x.tags)?x.tags:[],pin:!!x.pin});
+        add++
+      });
+      save();alert('Imported '+add+' new entries')
+    }catch(err){alert('Not a valid backup file')}
+    e.target.value=''
+  };
+  r.readAsText(file)
+};
+$('q').oninput=draw;
+draw();
 </script></body></html>
