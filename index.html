@@ -10,7 +10,7 @@ button.alt{background:#2a2a2a}
 .card{background:#1c1c1c;border-radius:12px;padding:12px;margin:10px 0}
 .card.pin{border:1px solid #3b82f6}
 pre{white-space:pre-wrap;word-break:break-word;margin:6px 0;font:inherit}
-.row{display:flex;gap:6px}.row button{flex:1}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row button{flex:1 1 30%}
 .tag{display:inline-block;background:#2a2a2a;border-radius:999px;padding:6px 12px;margin:2px 4px 2px 0;font-size:14px}
 .tag.on{background:#3b82f6}
 h2{margin-top:0}
@@ -44,8 +44,8 @@ function fallback(text,done){
   const a=document.createElement('textarea');a.value=text;document.body.append(a);
   a.select();document.execCommand('copy');a.remove();done()
 }
-function copy(text,btn){
-  const done=()=>flash(btn,'Copied!');
+function copy(text,btn,label){
+  const done=()=>flash(btn,label||'Copied!');
   if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,()=>fallback(text,done));
   else fallback(text,done)
 }
@@ -73,16 +73,20 @@ function draw(){
    .sort((a,b)=>b.pin-a.pin)
    .forEach(x=>{
     const c=document.createElement('div');c.className='card'+(x.pin?' pin':'');
-    c.innerHTML='<b></b><pre></pre><div class=tl></div><div class=row><button class=cp>Copy</button><button class="alt pn"></button><button class="alt ed">Edit</button><button class="alt dl">Delete</button></div>';
+    c.innerHTML='<b></b><pre></pre><div class=tl></div><div class=row><button class=cp>Copy</button><button class="alt cl">Claude</button><button class="alt pn"></button><button class="alt ed">Edit</button><button class="alt dl">Delete</button></div>';
     c.querySelector('b').textContent=(x.pin?'📌 ':'')+x.t;
     c.querySelector('pre').textContent=x.b;
     x.tags.forEach(n=>{
       const e=document.createElement('span');e.className='tag';e.textContent='#'+n;
       e.onclick=()=>{tag=n;draw()};c.querySelector('.tl').append(e)
     });
-    const cp=c.querySelector('.cp'),pn=c.querySelector('.pn');
+    const cp=c.querySelector('.cp'),cl=c.querySelector('.cl'),pn=c.querySelector('.pn');
     pn.textContent=x.pin?'Unpin':'Pin';
     cp.onclick=()=>copy(x.b,cp);
+    cl.onclick=()=>{
+      window.open('https://claude.ai/new','_blank');
+      copy(x.b,cl,'Pasted? Copied!')
+    };
     pn.onclick=()=>{x.pin=!x.pin;save()};
     c.querySelector('.ed').onclick=()=>{
       edit=x.id;$('t').value=x.t;$('b').value=x.b;$('g').value=x.tags.join(', ');
